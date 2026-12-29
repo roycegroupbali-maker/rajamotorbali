@@ -1,0 +1,13 @@
+.bar{position:sticky;top:0;z-index:20;box-shadow:0 2px 14px #14213d12}section{scroll-margin-top:90px;padding-top:56px}
+.hero{background:var(--photo,radial-gradient(circle at 85% 15%,#2c4478,transparent 55%),linear-gradient(135deg,#0d1730,#1b2a4d)) center/cover}
+.hero .wrap{padding-block:96px}.hero h1{font-size:clamp(2.3rem,5vw,3.8rem);max-width:17ch}.eyebrow{font-weight:700;border-left:3px solid var(--accent);padding-left:12px}
+.points{list-style:none;padding:28px 0 0;margin:36px 0 0;border-top:1px solid #ffffff2b;display:flex;flex-wrap:wrap;gap:32px;color:#aab5cc;font-size:.92rem}.points b{display:block;color:#fff;font-size:1rem}
+.info{border-top:0;box-shadow:0 30px 60px #0006}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px;text-align:center;font-size:.85rem}.stats div{background:#f2f4f8;border-radius:10px;padding:12px 4px}.stats b{display:block;font-size:2rem}
+.map{display:grid;gap:16px}.places{display:flex;flex-direction:column;gap:8px}.places button{background:#eef1f7;color:var(--ink);text-align:left}.places button.on{background:var(--ink);color:#fff}.map iframe{width:100%;height:380px;border:0;border-radius:10px}
+@media(min-width:800px){.map{grid-template-columns:240px 1fr}}
+.partner{display:grid;place-items:center;min-height:96px;font-weight:700;color:var(--mute);margin:0}.partner img{max-width:100%;max-height:60px;filter:grayscale(1);opacity:.75}
+.wa{position:fixed;right:18px;bottom:18px;z-index:30;background:#1c6b42;color:#fff;font-weight:700;text-decoration:none;padding:13px 20px;border-radius:99px}
+.js .reveal{opacity:0;transform:translateY(16px)}.js .reveal.show{opacity:1;transform:none;transition:opacity .5s,transform .5s}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.js .reveal{opacity:1;transform:none}}
+.two>div{padding:8px 0}.dark{background:var(--ink);color:#fff;border-radius:16px;padding:32px!important}.dark li{padding:9px 0;border-bottom:1px solid #ffffff1f}.dark ul{padding-left:18px}
+.tip{display:flex;flex-direction:column;text-decoration:none;margin:0}.tip>span{font-size:2.4rem;font-weight:800;color:var(--accent);line-height:1;margin-bottom:14px}.tip b{margin-top:auto}
