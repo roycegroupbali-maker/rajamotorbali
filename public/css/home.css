@@ -1,0 +1,27 @@
+/* beranda */
+body:has(.home) main{padding-block:0}
+body:has(.home) .foot{margin-top:0}
+.home section{--band:#fff;background:var(--band);box-shadow:0 0 0 100vmax var(--band);clip-path:inset(0 -100vmax);padding:80px 0;margin:0}
+.home section.soft{--band:#f4f6f9}
+.home section.navy{--band:#14213d;color:#fff}
+.home h2{font-size:clamp(1.6rem,3vw,2.2rem);margin:0 0 12px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;margin-bottom:36px}
+.head h2{margin:0}.head p{margin:8px 0 0;color:var(--mute);max-width:56ch}
+.head>a{font-weight:700;color:var(--accent);text-underline-offset:5px}
+.home #layanan>h2{margin-bottom:8px}
+.home #layanan .grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:32px;margin-top:36px}
+.home #layanan .box{border:0;border-top:3px solid var(--ink);border-radius:0;padding:20px 0 0;margin:0;background:none}
+.home .more{margin:-48px 0 0;padding:0 0 72px;background:#fff;box-shadow:0 0 0 100vmax #fff;clip-path:inset(0 -100vmax);position:relative}
+.split{display:grid;gap:48px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.split p{color:#c4cde0;max-width:46ch}
+.reasons{list-style:none;margin:0;padding:0}.reasons li{padding:18px 0;border-top:1px solid #ffffff2b;color:#c4cde0}.reasons b{display:block;color:#fff;font-size:1.1rem}
+.home .gallery figure{padding:0;border:0;overflow:hidden}.home .gallery figcaption{padding:14px 18px}.home .gallery img{border-radius:0}
+.home .grid .post{margin:0;text-decoration:none;display:flex;flex-direction:column;padding:28px}
+.post span{margin-top:auto;font-weight:700;color:var(--accent)}
+.home .map{padding:12px;margin:0}
+.home #status{--band:#a8323e;color:#fff;padding:56px 0}
+.check{display:flex;flex-wrap:wrap;gap:10px;margin:0}.check input{flex:1;min-width:200px}.check button{background:var(--ink)}
+#status .split{align-items:center}#status p{color:#fff;margin:0}
+.home #mitra{text-align:center}.home #mitra h2{margin-bottom:32px}
+@media(max-width:600px){.home section{padding:52px 0}}
+.home .grid .product{display:flex;flex-direction:column;gap:6px;margin:0}.product h3{text-transform:capitalize}.product b{font-size:1.25rem}.product a{margin-top:10px;font-weight:700;color:var(--accent)}
