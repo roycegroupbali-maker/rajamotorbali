@@ -1,19 +1,55 @@
 @extends('layout')
 @section('title', $invoice->number)
 @section('content')
-<div class="box">
-    <img src="{{ asset('img/logo.png') }}" alt="{{ config('company.name') }}" style="width:220px;max-width:100%">
-    <p>{{ config('company.address') }}<br>{{ config('company.phone') }}</p>
-    <p><b>{{ $invoice->number }}</b> @if ($invoice->cancelled_at)<b class="low">DIBATALKAN</b>@endif<br>
-        Tanggal: {{ $invoice->date->format('d/m/Y') }}<br>Pelanggan: {{ $invoice->customer ?: '-' }}<br>Plat: {{ $invoice->plate ?: '-' }}<br>Mekanik: {{ $invoice->mechanic ?: '-' }}<br>Pembayaran: {{ $invoice->payment }}</p>
-    <table>
-        <tr><th>Item</th><th class="r">Jml</th><th class="r">Harga</th><th class="r">Subtotal</th></tr>
-        @foreach ($invoice->items as $item)
-        <tr><td>{{ $item->name }}</td><td class="r">{{ $item->qty }}</td><td class="r">{{ number_format($item->price, 0, ',', '.') }}</td><td class="r">{{ number_format($item->qty * $item->price, 0, ',', '.') }}</td></tr>
+@php
+    $n = fn ($v) => number_format($v, 0, ',', '.');
+    $jasa = $invoice->items->filter(fn ($i) => ! $i->product_id && ($i->kind ?? 'jasa') === 'jasa')->map(fn ($i) => [$i->code, $i->name, $i->qty, $i->price, $i->qty * $i->price])->values();
+    foreach ($invoice->items->where('service', '>', 0) as $i) { $jasa->push([null, 'Jasa pasang '.$i->name, null, null, $i->service]); }
+    if ($invoice->service_fee) { $jasa->push([null, 'Biaya service', null, null, $invoice->service_fee]); }
+    $map = fn ($list) => $list->map(fn ($i) => [$i->code, $i->name, $i->qty, $i->price, $i->qty * $i->price])->values();
+    $groups = ['JASA PERBAIKAN' => $jasa,
+        'PEMAKAIAN SPARE PART' => $map($invoice->items->filter(fn ($i) => $i->product_id || $i->kind === 'part')),
+        'LAIN-LAIN' => $map($invoice->items->filter(fn ($i) => ! $i->product_id && $i->kind === 'lain'))];
+    $subtotal = $invoice->total - $invoice->tax + $invoice->discount;
+@endphp
+<style>
+.wo{background:#fff;color:#111;padding:24px;border:1px solid #ddd;margin-bottom:20px;font-size:.86rem;overflow-x:auto}
+.wo table{width:100%;border-collapse:collapse}.wo th,.wo td{padding:4px 6px;text-align:left;vertical-align:top;color:#111;background:none;border:0}
+.wo .frame{border:1px solid #111;margin-bottom:10px}.wo .frame td{border:1px solid #111}
+.wo .items th{border-top:1px solid #111;border-bottom:1px solid #111}.wo .r{text-align:right}
+.wo header{display:flex;gap:24px;align-items:center;flex-wrap:wrap}.wo header img{width:200px}
+.wo .sum{width:auto;margin-left:auto;border-top:1px solid #111}.wo .sign td{text-align:center;padding-top:20px;width:50%}
+@media print{.wo{border:0;padding:0;font-size:11px;overflow:visible}}
+</style>
+<div class="wo">
+    <header><img src="{{ asset('img/logo.png') }}" alt="{{ config('company.name') }}">
+        <div><h2>{{ config('company.name') }}</h2>{{ config('company.address') }}<br>Telp: {{ config('company.phone') }}</div></header>
+    <p class="r"><b>WORK ORDER / NOTA:</b> {{ $invoice->number }} @if ($invoice->cancelled_at)<b class="low">DIBATALKAN</b>@endif</p>
+    <table class="frame"><tr>
+        <td>Pemilik: {{ $invoice->customer ?: '-' }}<br>{{ $invoice->address }}<br>Telp: {{ $invoice->phone ?: '-' }}</td>
+        <td>Model: {{ $invoice->car_model ?: '-' }}<br>No Sasis: {{ $invoice->chassis_no ?: '-' }}<br>No Mesin: {{ $invoice->engine_no ?: '-' }}<br>No Polisi: {{ $invoice->plate ?: '-' }}</td>
+        <td>Tgl masuk: {{ $invoice->date->format('d/m/Y') }}<br>Jarak tempuh: {{ $invoice->mileage ?: '-' }}<br>Bahan bakar: {{ $invoice->fuel ?: '-' }}<br>Perkiraan selesai: {{ $invoice->finish_at ?: '-' }}<br>Mekanik: {{ $invoice->mechanic ?: '-' }}<br>Pembayaran: {{ $invoice->payment }}</td>
+    </tr></table>
+    <table class="frame"><tr><td style="width:25%">Keluhan</td><td>{{ $invoice->complaint ?: '-' }}</td></tr></table>
+    <table class="frame"><tr><td style="width:25%">Perintah pekerjaan</td><td>{{ $invoice->work_order ?: '-' }}</td></tr></table>
+    <table class="items">
+        <tr><th>NO</th><th>KODE</th><th>KETERANGAN</th><th class="r">JUMLAH</th><th class="r">HARGA SATUAN</th><th class="r">SUBTOTAL</th></tr>
+        @foreach ($groups as $title => $lines)
+            @continue($lines->isEmpty())
+            <tr><td colspan="6"><b>{{ $title }}</b></td></tr>
+            @foreach ($lines as [$code, $name, $qty, $price, $amount])
+            <tr><td>{{ $loop->iteration }}.</td><td>{{ $code }}</td><td>{{ $name }}</td><td class="r">{{ $qty }}</td><td class="r">{{ $price === null ? '' : $n($price) }}</td><td class="r">{{ $n($amount) }}</td></tr>
+            @endforeach
         @endforeach
-        <tr><th colspan="3">Total</th><th class="r">Rp {{ number_format($invoice->total, 0, ',', '.') }}</th></tr>
     </table>
-    <p>Terima kasih.</p>
+    <table class="sum">
+        <tr><td>ESTIMASI PEKERJAAN</td><td class="r">{{ $n($subtotal) }}</td></tr>
+        <tr><td>DISKON</td><td class="r">{{ $n($invoice->discount) }}</td></tr>
+        <tr><td>TOTAL SETELAH DISKON</td><td class="r">{{ $n($subtotal - $invoice->discount) }}</td></tr>
+        <tr><td>PPN {{ (float) $invoice->tax_percent }}%</td><td class="r">{{ $n($invoice->tax) }}</td></tr>
+        <tr><td><b>TOTAL BAYAR</b></td><td class="r"><b>Rp {{ $n($invoice->total) }}</b></td></tr>
+    </table>
+    <table class="sign"><tr><td>Pelanggan<br><br><br>(..................)</td><td>Hormat kami<br><br><br>(..................)</td></tr></table>
 </div>
 <div class="noprint">
     <button onclick="window.print()">Cetak nota</button>

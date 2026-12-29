@@ -9,5 +9,7 @@ class Product extends Model
 {
     use SoftDeletes;
 
+    public const CATEGORIES = ['Oli', 'Filter', 'Rem', 'Aki', 'Ban', 'AC', 'Sparepart', 'Aksesoris', 'Lainnya'];
+
     protected $guarded = [];
 }

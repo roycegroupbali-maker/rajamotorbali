@@ -33,7 +33,7 @@
         <td class="r in">{{ $entry->type === 'masuk' ? $rp($entry->amount) : '' }}</td>
         <td class="r out">{{ $entry->type === 'keluar' ? $rp($entry->amount) : '' }}</td>
         <td class="r">{{ $rp($entry->balance) }}</td>
-        <td class="noprint">@unless ($entry->invoice_id)<form method="post" action="{{ route('cash.destroy', $entry) }}" onsubmit="return confirm('Hapus catatan ini?')">@csrf @method('delete')<button class="del">Hapus</button></form>@endunless</td>
+        <td class="noprint">@unless ($entry->invoice_id || $entry->daily_row_id)<form method="post" action="{{ route('cash.destroy', $entry) }}" onsubmit="return confirm('Hapus catatan ini?')">@csrf @method('delete')<button class="del">Hapus</button></form>@endunless</td>
     </tr>
     @empty
     <tr><td colspan="6">Belum ada catatan di periode ini.</td></tr>

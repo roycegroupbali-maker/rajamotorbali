@@ -15,9 +15,14 @@
     <button type="button" class="toggle" aria-label="Buka menu" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.closest('nav').classList.toggle('open'))">☰ Menu</button>
     <div class="links">
         @if ($panel)
-            @foreach (['dashboard' => 'Beranda', 'bookings.index' => 'Antrean', 'invoices.index' => 'Nota', 'products.index' => 'Stok', 'cash.index' => 'Pembukuan'] as $route => $label)
+            @foreach (['dashboard' => 'Beranda', 'bookings.index' => 'Antrean', 'invoices.index' => 'Nota', 'products.index' => 'Stok', 'cash.index' => 'Pembukuan', 'expenses.index' => 'Biaya operasional', 'payroll.index' => 'Gaji karyawan', 'finance.index' => 'Laporan keuangan', 'sales.index' => 'Penjualan per kategori'] as $route => $label)
                 <a href="{{ route($route) }}" @class(['on' => request()->routeIs(Str::before($route, '.').'*')])>{{ $label }}@if ($route === 'products.index' && $low) <span class="badge batal">{{ $low }}</span>@endif</a>
             @endforeach
+            <details class="manage" @if (request()->is('admin/rekap*')) open @endif>
+                <summary>Laporan Bulanan</summary>
+                <a href="{{ route('rekap.daily') }}" @class(['on' => request()->routeIs('rekap.daily')])>Input harian</a>
+                <a href="{{ route('rekap.monthly') }}" @class(['on' => request()->routeIs('rekap.monthly')])>Rekap bulanan</a>
+            </details>
             <details class="manage" @if (request()->is('admin/website*')) open @endif>
                 <summary>Manajemen Website</summary>
                 @foreach (['hero' => 'Ganti hero', 'info' => 'Info bengkel', 'partner' => 'Partner', 'portofolio' => 'Portofolio', 'lokasi' => 'Lokasi peta'] as $key => $label)

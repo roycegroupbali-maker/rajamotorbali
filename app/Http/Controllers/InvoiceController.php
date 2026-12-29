@@ -107,6 +107,12 @@ class InvoiceController extends Controller
             'plate' => 'nullable|max:20',
             'mechanic' => 'nullable|max:100',
             'payment' => 'nullable|in:Tunai,Transfer,QRIS',
+            'service_fee' => 'nullable|integer|min:0',
+            'discount' => 'nullable|integer|min:0',
+            'tax_percent' => 'nullable|numeric|min:0|max:100',
+            ...array_fill_keys(['phone', 'address', 'car_model', 'chassis_no', 'engine_no', 'mileage', 'fuel', 'finish_at', 'complaint', 'work_order'], 'nullable|string|max:500'),
+            'items.*.service' => 'nullable|integer|min:0',
+            'items.*.kind' => 'nullable|in:jasa,part,lain',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'nullable|exists:products,id',
             'items.*.name' => 'required_without:items.*.product_id|nullable|max:150',
@@ -129,13 +135,21 @@ class InvoiceController extends Controller
             'plate' => $data['plate'] ?? null,
             'mechanic' => $data['mechanic'] ?? null,
             'payment' => $data['payment'] ?? 'Tunai',
-        ])->save();
-        $total = 0;
+            'service_fee' => (int) ($data['service_fee'] ?? 0),
+        ]);
+        foreach (['phone', 'address', 'car_model', 'chassis_no', 'engine_no', 'mileage', 'fuel', 'finish_at', 'complaint', 'work_order'] as $column) {
+            $invoice->$column = $data[$column] ?? null;
+        }
+        $invoice->save();
+        $total = $invoice->service_fee;
 
         foreach ($data['items'] as $item) {
             $name = $item['name'] ?? null;
             $price = $item['price'] ?? null;
             $cost = 0;
+            $code = null;
+            $kind = $item['kind'] ?? 'jasa';
+            $service = (int) ($item['service'] ?? 0);
 
             if (! empty($item['product_id'])) {
                 $product = Product::withTrashed()->findOrFail($item['product_id']);
@@ -146,15 +160,25 @@ class InvoiceController extends Controller
                     throw ValidationException::withMessages(['items' => "Stok {$product->name} tidak cukup."]);
                 }
                 $name = $product->name;
+                $code = $product->code;
+                $kind = 'part';
                 $price ??= $product->sell_price;
                 $cost = $oldCosts->get($product->id, $product->buy_price);
             }
 
-            $invoice->items()->create(['product_id' => $item['product_id'] ?? null, 'name' => $name, 'qty' => $item['qty'], 'price' => $price, 'cost' => $cost]);
-            $total += $price * $item['qty'];
+            $invoice->items()->create(['product_id' => $item['product_id'] ?? null, 'name' => $name, 'qty' => $item['qty'], 'price' => $price, 'cost' => $cost,
+                'code' => $code, 'kind' => $kind, 'service' => $service]);
+            $total += $price * $item['qty'] + $service;
         }
 
         $invoice->number ??= sprintf('RMB-%s-%04d', now()->format('Ymd'), $invoice->id);
+        $invoice->discount = (int) ($data['discount'] ?? 0);
+        if ($invoice->discount > $total) {
+            throw ValidationException::withMessages(['discount' => 'Diskon melebihi total.']);
+        }
+        $invoice->tax_percent = (float) ($data['tax_percent'] ?? 0);
+        $invoice->tax = (int) round(($total - $invoice->discount) * $invoice->tax_percent / 100);
+        $total += $invoice->tax - $invoice->discount;
         $invoice->total = $total;
         $invoice->save();
         CashEntry::updateOrCreate(['invoice_id' => $invoice->id], [

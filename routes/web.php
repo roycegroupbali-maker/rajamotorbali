@@ -47,6 +47,24 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::delete('/', 'destroy');
     });
     Route::resource('bookings', BookingController::class)->only(['index', 'update']);
+    Route::get('sales', \App\Http\Controllers\SalesReportController::class)->name('sales.index');
+    Route::controller(\App\Http\Controllers\FinanceController::class)->group(function () {
+        Route::get('finance', 'report')->name('finance.index');
+        Route::get('finance/export', 'export')->name('finance.export');
+        Route::get('expenses', 'expenses')->name('expenses.index');
+        Route::post('expenses', 'storeExpense')->name('expenses.store');
+        Route::get('payroll', 'payroll')->name('payroll.index');
+        Route::post('employees', 'storeEmployee')->name('employees.store');
+        Route::put('employees/{employee}', 'updateEmployee')->name('employees.update');
+        Route::post('employees/{employee}/pay', 'pay')->name('employees.pay');
+    });
+    Route::controller(\App\Http\Controllers\RekapController::class)->prefix('rekap')->name('rekap.')->group(function () {
+        Route::get('/', 'daily')->name('daily');
+        Route::get('bulanan', 'monthly')->name('monthly');
+        Route::get('export', 'export')->name('export');
+        Route::post('/', 'store')->name('store');
+        Route::delete('{row}', 'destroy')->name('destroy');
+    });
     Route::get('cash/export', [CashController::class, 'export'])->name('cash.export');
     Route::resource('cash', CashController::class)->only(['index', 'store', 'destroy']);
 });

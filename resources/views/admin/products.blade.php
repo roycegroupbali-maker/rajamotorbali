@@ -8,6 +8,7 @@
             <input name="{{ $field }}" type="{{ in_array($field, ['code', 'name']) ? 'text' : 'number' }}" min="0" required value="{{ old($field, $editing?->$field) }}">
         </label>
     @endforeach
+    <label>Kategori <select name="category">@foreach (\App\Models\Product::CATEGORIES as $c)<option @selected(old('category', $editing?->category ?? 'Lainnya') === $c)>{{ $c }}</option>@endforeach</select></label>
     <div><button>{{ $editing ? 'Simpan barang' : 'Tambah barang' }}</button></div>
 </form>
 @unless ($editing)
@@ -17,7 +18,7 @@
     <tr><th>Kode</th><th>Nama</th><th class="r">Jual</th><th class="r">Stok</th><th>Tambah stok</th><th></th></tr>
     @forelse ($products as $product)
     <tr>
-        <td>{{ $product->code }}</td><td>{{ $product->name }}</td>
+        <td>{{ $product->code }}</td><td>{{ $product->name }}<br><span class="mute">{{ $product->category }}</span></td>
         <td class="r">{{ number_format($product->sell_price, 0, ',', '.') }}</td>
         <td @class(['r', 'low' => $product->stock <= $product->min_stock])>{{ $product->stock }}</td>
         <td><form class="inline" method="post" action="{{ route('products.restock', $product) }}">@csrf<input type="number" name="qty" min="1" required aria-label="Jumlah"><button>Tambah</button></form></td>

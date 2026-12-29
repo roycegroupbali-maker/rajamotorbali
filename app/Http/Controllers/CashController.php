@@ -84,6 +84,7 @@ class CashController extends Controller
     public function destroy(CashEntry $cash)
     {
         abort_if($cash->invoice_id, 403, 'Batalkan lewat halaman nota.');
+        abort_if($cash->daily_row_id, 403, 'Hapus lewat menu Laporan Bulanan.');
         $cash->delete();
 
         return back()->with('ok', 'Catatan dihapus.');

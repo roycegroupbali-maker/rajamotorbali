@@ -80,6 +80,7 @@ class ProductController extends Controller
         return $request->validate([
             'code' => ['required', 'max:50', Rule::unique('products')->ignore($product)],
             'name' => 'required|max:150',
+            'category' => ['sometimes', Rule::in(Product::CATEGORIES)],
             'buy_price' => 'required|integer|min:0',
             'sell_price' => 'required|integer|min:0',
             'stock' => 'required|integer|min:0',

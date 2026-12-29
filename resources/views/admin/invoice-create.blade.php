@@ -9,9 +9,19 @@
         <label>Plat nomor <input name="plate" value="{{ old('plate', $invoice?->plate ?? request('plate')) }}"></label>
         <label>Mekanik <input name="mechanic" value="{{ old('mechanic', $invoice?->mechanic) }}"></label>
         <label>Pembayaran <select name="payment">@foreach (['Tunai', 'Transfer', 'QRIS'] as $method)<option @selected(old('payment', $invoice?->payment) === $method)>{{ $method }}</option>@endforeach</select></label>
+        <label>Biaya service (Rp) <input type="number" name="service_fee" id="fee" min="0" value="{{ old('service_fee', $invoice?->service_fee ?? 0) }}" oninput="total()"></label>
+        @foreach (['phone' => 'Telepon', 'address' => 'Alamat', 'car_model' => 'Model mobil', 'chassis_no' => 'No sasis', 'engine_no' => 'No mesin', 'mileage' => 'Jarak tempuh (km)', 'fuel' => 'Bahan bakar', 'finish_at' => 'Perkiraan selesai'] as $f => $label)
+        <label>{{ $label }} <input name="{{ $f }}" value="{{ old($f, $invoice?->$f) }}"></label>
+        @endforeach
+        <label>Keluhan <textarea name="complaint" rows="2">{{ old('complaint', $invoice?->complaint) }}</textarea></label>
+        <label>Perintah pekerjaan <textarea name="work_order" rows="2">{{ old('work_order', $invoice?->work_order) }}</textarea></label>
     </div>
     <div id="rows"></div>
     <p><button type="button" id="add">Tambah baris</button></p>
+    <div class="box grid">
+        <label>Diskon (Rp) <input type="number" name="discount" id="discount" min="0" value="{{ old('discount', $invoice?->discount ?? 0) }}" oninput="total()"></label>
+        <label>PPN (%) <input type="number" name="tax_percent" id="tax" min="0" max="100" step="0.01" value="{{ old('tax_percent', $invoice?->tax_percent ?? 0) }}" oninput="total()"></label>
+    </div>
     <h2>Total: <span id="total">Rp 0</span></h2>
     @if ($invoice)<p><label style="max-width:320px">Password Anda (verifikasi) <input type="password" name="password" required autocomplete="current-password"></label></p>@endif
     <button>Simpan nota</button>
@@ -26,9 +36,11 @@
                 @endforeach
             </select>
         </label>
+        <label>Kelompok (jika bukan dari stok) <select data-f="kind"><option value="jasa">Jasa perbaikan</option><option value="part">Spare part</option><option value="lain">Lain-lain</option></select></label>
         <label>Nama <input data-f="name" required></label>
         <label>Jumlah <input data-f="qty" type="number" min="1" value="1" required></label>
         <label>Harga <input data-f="price" type="number" min="0" required></label>
+        <label>Jasa pasang (Rp) <input data-f="service" type="number" min="0" value="0"></label>
         <div><button type="button" class="del">Hapus baris</button></div>
     </div>
 </template>
@@ -37,8 +49,10 @@ const rows = document.getElementById('rows');
 const old = @json(array_values(old('items', $invoice ? $invoice->items->toArray() : [])));
 let index = 0;
 const total = () => {
-    let sum = 0;
-    for (const row of rows.children) sum += row.querySelector('[data-f=qty]').value * row.querySelector('[data-f=price]').value;
+    let sum = Number(document.getElementById('fee').value);
+    for (const row of rows.children) sum += row.querySelector('[data-f=qty]').value * row.querySelector('[data-f=price]').value + Number(row.querySelector('[data-f=service]').value);
+    sum -= Number(document.getElementById('discount').value);
+    sum += Math.round(sum * document.getElementById('tax').value / 100);
     document.getElementById('total').textContent = 'Rp ' + sum.toLocaleString('id-ID');
 };
 function add(values = {}) {

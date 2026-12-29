@@ -1,7 +1,7 @@
 @extends('layout')
 @section('content')
 <h1>Cek status perbaikan</h1>
-<form class="box"><label>Kode booking <input name="code" value="{{ $code }}" required></label><p><button>Cek status</button></p></form>
+<form class="box"><label>Kode booking atau plat nomor (DK) <input name="code" value="{{ $code }}" required></label><p><button>Cek status</button></p></form>
 @if ($booking)
 <div class="box card red">
     <p>Kode booking <b>{{ $booking->code }}</b></p>
@@ -22,7 +22,17 @@
     @endif
     @if ($booking->note)<p>Catatan bengkel: {{ $booking->note }}</p>@endif
 </div>
+@elseif ($history->isNotEmpty())
+<div class="box">
+    <h3>{{ $code }} · {{ $history->count() }} kali booking servis</h3>
+    <div class="scroll"><table>
+        <tr><th>Tanggal</th><th>Mobil</th><th>Status</th><th>Estimasi</th></tr>
+        @foreach ($history->take(10) as $row)
+        <tr><td>{{ $row->date->format('d/m/Y') }}</td><td>{{ $row->motor }}</td><td>{{ \App\Models\Booking::STATUSES[$row->status] }}</td><td>{{ $row->estimate ?: '-' }}</td></tr>
+        @endforeach
+    </table></div>
+</div>
 @elseif ($code)
-<div class="msg err">Kode tidak ditemukan. Periksa lagi kodenya.</div>
+<div class="msg err">Data tidak ditemukan. Periksa lagi kode atau plat nomornya.</div>
 @endif
 @endsection
