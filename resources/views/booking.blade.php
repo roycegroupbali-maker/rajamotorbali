@@ -8,7 +8,7 @@
     @foreach (['name' => 'Nama', 'phone' => 'Nomor WhatsApp', 'plate' => 'Plat nomor', 'motor' => 'Jenis mobil'] as $field => $label)
         <label>{{ $label }} <input name="{{ $field }}" value="{{ old($field) }}" required></label>
     @endforeach
-    <label>Email <input type="email" name="email" value="{{ old('email') }}" required></label>
+    <label>Email (boleh kosong) <input type="email" name="email" value="{{ old('email') }}"></label>
     <label style="grid-column:1/-1">Keluhan <textarea name="complaint" rows="3" required>{{ old('complaint') }}</textarea></label>
     <div><button>Ambil nomor antrean</button></div>
 </form>

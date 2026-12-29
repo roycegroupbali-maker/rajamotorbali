@@ -15,7 +15,7 @@ class CashController extends Controller
         return view('admin.dashboard', [
             'day' => \App\Support\Profit::between(today(), today()),
             'monthly' => \App\Support\Profit::between(now()->startOfMonth(), now()->endOfMonth()),
-            'queue' => \App\Models\Booking::whereDate('date', today())->whereIn('status', ['menunggu', 'dicek', 'dikerjakan'])->count(),
+            'queue' => \App\Models\Booking::whereDate('date', '<=', today())->whereIn('status', ['menunggu', 'dicek', 'dikerjakan'])->count(),
             'income' => $today->where('type', 'masuk')->sum('amount'),
             'expense' => $today->where('type', 'keluar')->sum('amount'),
             'lowStock' => Product::whereColumn('stock', '<=', 'min_stock')->orderBy('stock')->get(),

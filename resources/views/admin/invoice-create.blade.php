@@ -16,6 +16,11 @@
         <label>Keluhan <textarea name="complaint" rows="2">{{ old('complaint', $invoice?->complaint) }}</textarea></label>
         <label>Perintah pekerjaan <textarea name="work_order" rows="2">{{ old('work_order', $invoice?->work_order) }}</textarea></label>
     </div>
+    <div class="box">
+        <label>Scan barcode <input id="scan" placeholder="Arahkan scanner ke barcode" autocomplete="off" autofocus></label>
+        <button type="button" id="camera">Scan pakai kamera</button>
+        <div id="reader" style="max-width:360px"></div>
+    </div>
     <div id="rows"></div>
     <p><button type="button" id="add">Tambah baris</button></p>
     <div class="box grid">
@@ -26,13 +31,21 @@
     @if ($invoice)<p><label style="max-width:320px">Password Anda (verifikasi) <input type="password" name="password" required autocomplete="current-password"></label></p>@endif
     <button>Simpan nota</button>
 </form>
+<dialog id="popup">
+    <form method="dialog">
+        <h2 id="pname"></h2>
+        <p id="pinfo"></p>
+        <label>Berapa pcs? <input id="pqty" type="number" min="1" value="1" required></label>
+        <p><button value="ok">Tambahkan</button> <button value="batal" formnovalidate class="del">Batal</button></p>
+    </form>
+</dialog>
 <template id="row">
     <div class="box grid">
         <label>Barang
             <select data-f="product_id">
                 <option value="">Jasa / lainnya (ketik nama)</option>
                 @foreach ($products as $product)
-                    <option value="{{ $product->id }}" data-name="{{ $product->name }}" data-price="{{ $product->sell_price }}">{{ $product->name }} (stok {{ $product->stock }})</option>
+                    <option value="{{ $product->id }}" data-code="{{ $product->code }}" data-stock="{{ $product->stock }}" data-name="{{ $product->name }}" data-price="{{ $product->sell_price }}">{{ $product->name }} (stok {{ $product->stock }})</option>
                 @endforeach
             </select>
         </label>
@@ -44,6 +57,7 @@
         <div><button type="button" class="del">Hapus baris</button></div>
     </div>
 </template>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
 const rows = document.getElementById('rows');
 const old = @json(array_values(old('items', $invoice ? $invoice->items->toArray() : [])));
@@ -76,5 +90,61 @@ function add(values = {}) {
 document.getElementById('add').onclick = () => add();
 rows.oninput = total;
 old.length ? old.forEach(add) : add();
+
+const scan = document.getElementById('scan');
+const popup = document.getElementById('popup');
+const qty = document.getElementById('pqty');
+const options = [...document.getElementById('row').content.querySelectorAll('option[data-code]')];
+let found;
+
+function pick(code) {
+    if (popup.open || !code.trim()) return;
+    found = options.find(o => o.dataset.code.toLowerCase() === code.trim().toLowerCase());
+    scan.value = '';
+    if (!found) return alert('Barcode ' + code + ' tidak ada di stok.');
+    document.getElementById('pname').textContent = found.dataset.name;
+    document.getElementById('pinfo').textContent = 'Rp ' + Number(found.dataset.price).toLocaleString('id-ID') + ' · stok ' + found.dataset.stock;
+    qty.value = 1;
+    popup.returnValue = '';
+    popup.showModal();
+    qty.select();
+}
+popup.onclose = () => {
+    if (popup.returnValue === 'ok') {
+        const get = (row, f) => row.querySelector(`[data-f=${f}]`);
+        const list = [...rows.children];
+        // Barang sama: jumlahnya ditambahkan. Baris kosong: dipakai dulu.
+        const same = list.find(r => get(r, 'product_id').value === found.value);
+        const empty = list.find(r => !get(r, 'product_id').value && !get(r, 'name').value);
+        if (same) get(same, 'qty').value = Number(get(same, 'qty').value) + Number(qty.value);
+        else {
+            if (empty) empty.remove();
+            add({ product_id: found.value, name: found.dataset.name, price: found.dataset.price, qty: qty.value });
+        }
+        total();
+    }
+    scan.focus();
+};
+scan.onkeydown = e => {
+    if (e.key === 'Enter') { e.preventDefault(); pick(scan.value); }
+};
+
+let camera;
+const stop = async () => { const c = camera; camera = null; await c.stop(); c.clear(); };
+document.getElementById('camera').onclick = async () => {
+    if (camera) return stop();
+    if (!window.Html5Qrcode) return alert('Pemindai kamera gagal dimuat. Cek koneksi internet.');
+    camera = new Html5Qrcode('reader');
+    try {
+        await camera.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 120 } }, async code => {
+            if (!camera) return;
+            await stop();
+            pick(code);
+        });
+    } catch {
+        camera = null;
+        alert('Kamera tidak bisa dibuka. Perlu izin kamera dan alamat HTTPS.');
+    }
+};
 </script>
 @endsection

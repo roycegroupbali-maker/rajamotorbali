@@ -24,6 +24,10 @@
     @endforeach
     <tr class="total"><td>JUMLAH</td>@foreach ($total['sales'] as $v)<td class="r">{{ $rp($v) }}</td>@endforeach @foreach ($total['spend'] as $v)<td class="r">{{ $rp($v) }}</td>@endforeach<td class="r">{{ $rp($total['bank']) }}</td></tr>
 </table></div>
+
+<h2 class="sec">Total laba bersih bulan ini</h2>
+@include('admin.rekap-laba', ['s' => $total])
+
 <div class="xl"><table>
     <tr><td>Penghasilan (jumlah kotor)</td><td class="r">{{ $rp($in) }}</td></tr>
     <tr><td>Pengeluaran harian</td><td class="r">{{ $rp($out) }}</td></tr>

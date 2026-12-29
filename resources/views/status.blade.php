@@ -21,6 +21,7 @@
         @endif
     @endif
     @if ($booking->note)<p>Catatan bengkel: {{ $booking->note }}</p>@endif
+    <p><a class="btn ghost" target="_blank" href="https://wa.me/{{ config('company.whatsapp') }}?text={{ rawurlencode('STATUS '.$booking->code) }}">Cek status lewat WhatsApp</a></p>
 </div>
 @elseif ($history->isNotEmpty())
 <div class="box">

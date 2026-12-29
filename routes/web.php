@@ -20,6 +20,8 @@ Route::view('/booking', 'booking')->name('booking');
 Route::post('/booking', [BookingController::class, 'store'])->middleware('throttle:5,1');
 Route::get('/status', [BookingController::class, 'status'])->name('status')->middleware('throttle:20,1');
 
+Route::post('/wa/webhook/{secret}', \App\Http\Controllers\WhatsappController::class)->middleware('throttle:60,1');
+
 Route::middleware('guest')->group(function () {
     Route::view('/login', 'login')->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
@@ -31,6 +33,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::put('/password', [AuthController::class, 'password'])->name('password');
 
     Route::get('products/export', [ProductController::class, 'export'])->name('products.export');
+    Route::get('products/labels', [ProductController::class, 'labels'])->name('products.labels');
     Route::resource('products', ProductController::class)->except(['show', 'create']);
     Route::post('products/{product}/restock', [ProductController::class, 'restock'])->name('products.restock');
 
@@ -46,7 +49,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::post('/', 'save');
         Route::delete('/', 'destroy');
     });
-    Route::resource('bookings', BookingController::class)->only(['index', 'update']);
+    Route::resource('bookings', BookingController::class)->only(['index', 'update', 'destroy']);
     Route::get('sales', \App\Http\Controllers\SalesReportController::class)->name('sales.index');
     Route::controller(\App\Http\Controllers\FinanceController::class)->group(function () {
         Route::get('finance', 'report')->name('finance.index');

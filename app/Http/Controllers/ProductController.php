@@ -20,6 +20,14 @@ class ProductController extends Controller
         return view('admin.products', ['products' => $products, 'editing' => null]);
     }
 
+    public function labels(Request $request)
+    {
+        $products = Product::when($request->query('id'), fn ($q, $id) => $q->whereKey($id))->orderBy('name')->get();
+        $copies = min(200, max(1, $request->integer('n', 1)));
+
+        return view('admin.labels', compact('products', 'copies'));
+    }
+
     public function export()
     {
         $rows = Product::orderBy('name')->get()->map(fn ($p) => [
@@ -37,7 +45,14 @@ class ProductController extends Controller
 
     public function store(Request $request)
     {
-        Product::create($this->validated($request));
+        $data = $this->validated($request);
+        // Kode kosong: buat otomatis. Kode ini yang menjadi barcode.
+        if (empty($data['code'])) {
+            do {
+                $data['code'] = 'RMB'.random_int(100000, 999999);
+            } while (Product::withTrashed()->where('code', $data['code'])->exists());
+        }
+        Product::create($data);
 
         return back()->with('ok', 'Barang ditambahkan.');
     }
@@ -78,7 +93,7 @@ class ProductController extends Controller
     private function validated(Request $request, ?Product $product = null): array
     {
         return $request->validate([
-            'code' => ['required', 'max:50', Rule::unique('products')->ignore($product)],
+            'code' => [$product ? 'required' : 'nullable', 'max:50', Rule::unique('products')->ignore($product)],
             'name' => 'required|max:150',
             'category' => ['sometimes', Rule::in(Product::CATEGORIES)],
             'buy_price' => 'required|integer|min:0',

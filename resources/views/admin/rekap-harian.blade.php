@@ -44,6 +44,9 @@
         <td class="noprint"></td>
     </tr>
 </table></div>
+@if ($section === 'toko')
+@include('admin.rekap-laba', ['s' => $sum])
+@endif
 <form method="post" action="{{ route('rekap.store') }}" class="box grid noprint">
     @csrf
     <input type="hidden" name="date" value="{{ $date->toDateString() }}"><input type="hidden" name="section" value="{{ $section }}">
@@ -55,13 +58,6 @@
 </form>
 @endforeach
 
-<h2 class="sec">Ringkasan hari ini</h2>
-<div class="xl"><table>
-    <tr><th></th>@foreach (\App\Http\Controllers\RekapController::SALES as $label)<th>{{ $label }}</th>@endforeach</tr>
-    <tr><td>Jumlah</td>@foreach ($sum['sales'] as $value)<td class="r">{{ $rp($value) }}</td>@endforeach</tr>
-    <tr><td>Potongan / masuk bank</td><td class="r">{{ $rp($sum['cut']) }}</td>@foreach ($sum['share'] as $column => $value)<td class="r">{{ $rp($value) }} <small>({{ \App\Http\Controllers\RekapController::RATES[$column] }}%)</small></td>@endforeach</tr>
-    <tr class="total"><td>TOTAL</td><td class="r">{{ $rp($sum['sales']['jasa'] - $sum['cut']) }}</td>@foreach ($sum['share'] as $column => $value)<td class="r">{{ $rp($sum['sales'][$column] - $value) }}</td>@endforeach</tr>
-</table></div>
 <div class="xl"><table>
     <tr><td>Pemasukan uang bank</td><td class="r">{{ $rp(array_sum($sum['share'])) }}</td></tr>
     <tr><td>Pengeluaran uang bank</td><td class="r">{{ $rp($sum['spend']['bank']) }}</td></tr>
