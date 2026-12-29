@@ -30,7 +30,6 @@
             @foreach (['/' => 'Beranda', 'layanan' => 'Layanan', 'portofolio' => 'Portofolio', 'tentang' => 'Tentang', 'tips' => 'Tips', 'lokasi' => 'Lokasi', 'status' => 'Cek status'] as $path => $label)
                 <a href="{{ url($path) }}" @class(['on' => request()->is($path, $path.'/*')])>{{ $label }}</a>
             @endforeach
-            <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="small">{{ auth()->check() ? 'Panel admin' : 'Login' }}</a>
             <a class="btn" href="{{ route('booking') }}">Booking</a>
         @endif
     </div>

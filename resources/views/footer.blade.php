@@ -23,5 +23,9 @@
             <p>{{ config('company.hours') }}</p>
         </div>
     </div>
-    <div class="copy">© {{ date('Y') }} {{ config('company.name') }}. Semua hak dilindungi.</div>
+    <div class="copy">
+        © {{ date('Y') }} {{ config('company.name') }}. Semua hak dilindungi.
+        · <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" style="display:inline;color:inherit;opacity:.6">{{ auth()->check() ? 'Panel admin' : 'Login admin' }}</a>
+        <div>Powered by <a href="https://skynusa-tech.com/" target="_blank" rel="noopener" style="display:inline;color:inherit;font-weight:700;text-decoration:underline">Skynusa Tech</a></div>
+    </div>
 </footer>
