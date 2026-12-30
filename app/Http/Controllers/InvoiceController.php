@@ -21,7 +21,10 @@ class InvoiceController extends Controller
         $query = $this->filtered($request, $period);
         $total = (clone $query)->whereNull('cancelled_at')->sum('total');
 
-        return view('admin.invoices', ['invoices' => $query->paginate(30)->withQueryString(), 'period' => $period, 'total' => $total]);
+        $unpaid = Invoice::whereNull('paid_at')->whereNull('cancelled_at');
+
+        return view('admin.invoices', ['invoices' => $query->paginate(30)->withQueryString(), 'period' => $period, 'total' => $total,
+            'unpaidCount' => (clone $unpaid)->count(), 'unpaidTotal' => $unpaid->sum('total')]);
     }
 
     public function export(Request $request)
@@ -29,17 +32,22 @@ class InvoiceController extends Controller
         $period = Period::from($request);
         $rows = $this->filtered($request, $period)->get()->map(fn ($i) => [
             $i->number, $i->date->format('d/m/Y'), (string) $i->customer, (string) $i->plate, $i->payment,
-            (int) $i->total, $i->cancelled_at ? 'Batal' : 'Sah',
+            (int) $i->total, $i->cancelled_at ? 'Batal' : 'Sah', $i->paid_at ? 'Lunas '.$i->paid_at->format('d/m/Y') : 'Belum lunas',
         ])->all();
 
-        return Export::send("Nota {$period['label']}", ['Nomor', 'Tanggal', 'Pelanggan', 'Plat', 'Bayar', 'Total', 'Status'], $rows);
+        return Export::send("Nota {$period['label']}", ['Nomor', 'Tanggal', 'Pelanggan', 'Plat', 'Bayar', 'Total', 'Status', 'Pembayaran'], $rows);
     }
 
     private function filtered(Request $request, array $period)
     {
         [$column, $direction] = self::SORTS[$request->query('urut')] ?? self::SORTS['baru'];
 
-        return Invoice::whereDate('date', '>=', $period['from'])->whereDate('date', '<=', $period['to'])->orderBy($column, $direction);
+        // Daftar belum lunas menampilkan semua periode supaya tagihan lama tidak terlewat.
+        $query = $request->query('bayar') === 'belum'
+            ? Invoice::whereNull('paid_at')->whereNull('cancelled_at')
+            : Invoice::whereDate('date', '>=', $period['from'])->whereDate('date', '<=', $period['to']);
+
+        return $query->orderBy($column, $direction);
     }
 
     public function create()
@@ -103,7 +111,8 @@ class InvoiceController extends Controller
     private function validated(Request $request): array
     {
         return $request->validate([
-            'customer' => 'nullable|max:100',
+            'customer' => 'nullable|required_if:status_bayar,belum|max:100',
+            'status_bayar' => 'nullable|in:lunas,belum',
             'plate' => 'nullable|max:20',
             'mechanic' => 'nullable|max:100',
             'payment' => 'nullable|in:Tunai,Transfer,QRIS',
@@ -118,7 +127,7 @@ class InvoiceController extends Controller
             'items.*.name' => 'required_without:items.*.product_id|nullable|max:150',
             'items.*.qty' => 'required|integer|min:1|max:100000',
             'items.*.price' => 'required_without:items.*.product_id|nullable|integer|min:0',
-        ]);
+        ], ['customer.required_if' => 'Isi nama pelanggan untuk nota bayar nanti.']);
     }
 
     // Dipakai untuk nota baru dan ubah nota: stok lama dikembalikan dulu, lalu dihitung ulang.
@@ -181,11 +190,36 @@ class InvoiceController extends Controller
         $total += $invoice->tax - $invoice->discount;
         $invoice->total = $total;
         $invoice->save();
-        CashEntry::updateOrCreate(['invoice_id' => $invoice->id], [
-            'date' => $invoice->date, 'type' => 'masuk', 'amount' => $total, 'description' => "Nota {$invoice->number}",
-        ]);
+        $invoice->paid_at = ($data['status_bayar'] ?? 'lunas') === 'belum' ? null : ($invoice->paid_at ?? today());
+        $invoice->save();
+        $this->recordCash($invoice);
 
         return $invoice;
+    }
+
+    // Uang hanya masuk pembukuan kalau nota sudah dibayar, pada tanggal bayarnya.
+    private function recordCash(Invoice $invoice): void
+    {
+        if (! $invoice->paid_at) {
+            CashEntry::where('invoice_id', $invoice->id)->delete();
+
+            return;
+        }
+        CashEntry::updateOrCreate(['invoice_id' => $invoice->id], [
+            'date' => $invoice->paid_at, 'type' => 'masuk', 'amount' => $invoice->total, 'description' => "Nota {$invoice->number}",
+        ]);
+    }
+
+    public function pay(Request $request, Invoice $invoice)
+    {
+        $data = $request->validate(['payment' => 'required|in:Tunai,Transfer,QRIS']);
+        DB::transaction(function () use ($invoice, $data) {
+            if (Invoice::whereKey($invoice->id)->whereNull('paid_at')->whereNull('cancelled_at')->update($data + ['paid_at' => today()])) {
+                $this->recordCash($invoice->refresh());
+            }
+        });
+
+        return back()->with('ok', 'Pembayaran dicatat. Nota lunas.');
     }
 
     public function show(Invoice $invoice)

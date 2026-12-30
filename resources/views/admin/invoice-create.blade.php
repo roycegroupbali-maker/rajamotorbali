@@ -8,13 +8,14 @@
         <label>Nama pelanggan <input name="customer" value="{{ old('customer', $invoice?->customer ?? request('customer')) }}"></label>
         <label>Plat nomor <input name="plate" value="{{ old('plate', $invoice?->plate ?? request('plate')) }}"></label>
         <label>Mekanik <input name="mechanic" value="{{ old('mechanic', $invoice?->mechanic) }}"></label>
-        <label>Pembayaran <select name="payment">@foreach (['Tunai', 'Transfer', 'QRIS'] as $method)<option @selected(old('payment', $invoice?->payment) === $method)>{{ $method }}</option>@endforeach</select></label>
+        <label>Status pembayaran <select name="status_bayar">@foreach (['lunas' => 'Bayar sekarang (lunas)', 'belum' => 'Bayar nanti (belum lunas)'] as $value => $label)<option value="{{ $value }}" @selected(old('status_bayar', $invoice && ! $invoice->paid_at ? 'belum' : 'lunas') === $value)>{{ $label }}</option>@endforeach</select></label>
+        <label>Metode pembayaran <select name="payment">@foreach (['Tunai', 'Transfer', 'QRIS'] as $method)<option @selected(old('payment', $invoice?->payment) === $method)>{{ $method }}</option>@endforeach</select></label>
         <label>Biaya service (Rp) <input type="number" name="service_fee" id="fee" min="0" value="{{ old('service_fee', $invoice?->service_fee ?? 0) }}" oninput="total()"></label>
         @foreach (['phone' => 'Telepon', 'address' => 'Alamat', 'car_model' => 'Model mobil', 'chassis_no' => 'No sasis', 'engine_no' => 'No mesin', 'mileage' => 'Jarak tempuh (km)', 'fuel' => 'Bahan bakar', 'finish_at' => 'Perkiraan selesai'] as $f => $label)
         <label>{{ $label }} <input name="{{ $f }}" value="{{ old($f, $invoice?->$f) }}"></label>
         @endforeach
         <label>Keluhan <textarea name="complaint" rows="2">{{ old('complaint', $invoice?->complaint) }}</textarea></label>
-        <label>Perintah pekerjaan <textarea name="work_order" rows="2">{{ old('work_order', $invoice?->work_order) }}</textarea></label>
+        <label>Catatan untuk pelanggan <textarea name="work_order" rows="2">{{ old('work_order', $invoice?->work_order) }}</textarea></label>
     </div>
     <div class="box">
         <label>Scan barcode <input id="scan" placeholder="Arahkan scanner ke barcode" autocomplete="off" autofocus></label>
@@ -57,7 +58,7 @@
         <div><button type="button" class="del">Hapus baris</button></div>
     </div>
 </template>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+@include('admin.scanner-config')
 <script>
 const rows = document.getElementById('rows');
 const old = @json(array_values(old('items', $invoice ? $invoice->items->toArray() : [])));
@@ -99,7 +100,8 @@ let found;
 
 function pick(code) {
     if (popup.open || !code.trim()) return;
-    found = options.find(o => o.dataset.code.toLowerCase() === code.trim().toLowerCase());
+    const norm = c => c.trim().toLowerCase().replace(/^0(?=\d{12}$)/, '');
+    found = options.find(o => norm(o.dataset.code) === norm(code));
     scan.value = '';
     if (!found) return alert('Barcode ' + code + ' tidak ada di stok.');
     document.getElementById('pname').textContent = found.dataset.name;
@@ -133,10 +135,10 @@ let camera;
 const stop = async () => { const c = camera; camera = null; await c.stop(); c.clear(); };
 document.getElementById('camera').onclick = async () => {
     if (camera) return stop();
-    if (!window.Html5Qrcode) return alert('Pemindai kamera gagal dimuat. Cek koneksi internet.');
-    camera = new Html5Qrcode('reader');
+    if (!window.BarcodeDetectionAPI) return alert('Pemindai kamera gagal dimuat. Cek koneksi internet.');
+    camera = new Scanner('reader');
     try {
-        await camera.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 120 } }, async code => {
+        await camera.start(async code => {
             if (!camera) return;
             await stop();
             pick(code);

@@ -42,6 +42,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::resource('invoices', InvoiceController::class)->only(['index', 'create', 'store', 'show', 'edit']);
     Route::put('invoices/{invoice}', [InvoiceController::class, 'update'])->name('invoices.update')->middleware('throttle:10,1');
     Route::delete('invoices/{invoice}', [InvoiceController::class, 'destroy'])->name('invoices.destroy')->middleware('throttle:10,1');
+    Route::post('invoices/{invoice}/pay', [InvoiceController::class, 'pay'])->name('invoices.pay')->middleware('throttle:20,1');
     Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel')->middleware('throttle:10,1');
 
     Route::controller(\App\Http\Controllers\WebsiteController::class)->prefix('website/{section}')->group(function () {

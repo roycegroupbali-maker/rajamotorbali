@@ -8,7 +8,7 @@ class Invoice extends Model
 {
     protected $guarded = [];
 
-    protected $casts = ["date" => "date", "cancelled_at" => "datetime"];
+    protected $casts = ["date" => "date", "cancelled_at" => "datetime", "paid_at" => "date"];
 
     public function items()
     {

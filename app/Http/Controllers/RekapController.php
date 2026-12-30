@@ -17,12 +17,13 @@ class RekapController extends Controller
 {
     public const SALES = ['jasa' => 'Jasa', 'part' => 'Part', 'oli' => 'Oli', 'ban' => 'Ban', 'aki' => 'Aki'];
 
-    public const SPEND = ['jasa' => 'Jasa', 'part' => 'Part', 'bank' => 'Bank'];
+    // Pilihan "dipotong dari" untuk pengeluaran.
+    public const SOURCES = self::SALES + ['ops' => 'Biaya operasional', 'laba' => 'Lain-lain'];
 
     // Persentase masuk uang bank, sama dengan rumus di Excel.
     public const RATES = ['part' => 25, 'oli' => 20, 'ban' => 10, 'aki' => 15];
 
-    public const NOTES = ['dapur' => 'Uang dapur', 'keluarga' => 'Pengeluaran keluarga', 'nabung' => 'Nabung', 'supplier' => 'Pengeluaran part (supplier)'];
+    public const NOTES = ['dapur' => 'Uang dapur', 'keluarga' => 'Pengeluaran keluarga', 'nabung' => 'Nabung'];
 
     public function daily(Request $request)
     {
@@ -31,8 +32,12 @@ class RekapController extends Controller
         $sales = $rows->where('section', 'toko')->concat($this->invoiceRows($date, $date));
 
         return view('admin.rekap-harian', [
-            'date' => $date, 'sales' => $sales, 'spend' => $rows->where('section', 'keluar'),
-            'workshop' => $rows->where('section', 'bengkel'), 'cut' => $rows->where('section', 'potong'),
+            'date' => $date, 'sales' => $sales, 'spend' => $this->spending($rows->where('section', 'keluar')->concat($rows->where('section', 'potong'))),
+            'resellers' => $this->spending($rows->where('section', 'reseller')),
+            'products' => Product::orderBy('name')->get(),
+            // Daftar reseller: dari data barang dan pembayaran sebelumnya.
+            'shops' => Product::pluck('supplier')->concat(DailyRow::where('section', 'reseller')->pluck('shop'))
+                ->filter()->unique()->sort()->values(),
             'sum' => $this->summary($sales, $rows),
         ]);
     }
@@ -45,28 +50,48 @@ class RekapController extends Controller
     public function export(Request $request)
     {
         $d = $this->month($request);
+        $line = fn ($label, $s) => array_merge([$label], array_values($s['sales']), [array_sum($s['sales']), array_sum($s['share'])],
+            array_values($s['spend']), [array_sum($s['spend']), $s['net']]);
         $rows = [];
         foreach ($d['days'] as $day => $s) {
-            $rows[] = array_merge([$day], array_values($s['sales']), array_values($s['spend']), [$s['bank']]);
+            $rows[] = $line($day, $s);
         }
-        $rows[] = array_merge(['JUMLAH'], array_values($d['total']['sales']), array_values($d['total']['spend']), [$d['total']['bank']]);
-        $header = array_merge(['Tanggal'], array_values(self::SALES), array_map(fn ($x) => "Keluar $x", array_values(self::SPEND)), ['Uang bank']);
+        $rows[] = $line('JUMLAH', $d['total']);
+        $header = array_merge(['Tanggal'], array_values(self::SALES), ['Total pendapatan', 'Potongan persen'],
+            array_map(fn ($x) => "Keluar $x", array_values(self::SOURCES)), ['Total pengeluaran', 'Laba bersih']);
 
         return Export::send("Laporan bulanan {$d['month']}", $header, $rows);
     }
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'date' => 'required|date',
-            'section' => 'required|in:toko,keluar,bengkel,potong,'.implode(',', array_keys(self::NOTES)),
-            'name' => 'required|max:150', 'shop' => 'nullable|max:100', 'qty' => 'nullable|integer|min:1',
-        ] + array_fill_keys(['jasa', 'part', 'oli', 'ban', 'aki', 'bank', 'amount'], 'nullable|integer|min:0'));
-        foreach (['jasa', 'part', 'oli', 'ban', 'aki', 'bank', 'amount'] as $column) {
-            $data[$column] = (int) ($data[$column] ?? 0);
+        $section = $request->input('section');
+        $source = 'required|in:'.implode(',', array_keys(self::SOURCES));
+        $data = $request->validate(['date' => 'required|date', 'section' => 'required|in:toko,keluar,reseller,'.implode(',', array_keys(self::NOTES))] + match ($section) {
+            'toko' => ['name' => 'required|max:150', 'qty' => 'nullable|integer|min:1']
+                + array_fill_keys(array_keys(self::SALES), 'nullable|integer|min:0'),
+            'keluar' => ['name' => 'required|max:150', 'amount' => 'required|integer|min:1', 'source' => $source],
+            // Hanya barang yang pernah terdaftar di stok, termasuk yang sudah dihapus.
+            'reseller' => ['product_id' => 'required|exists:products,id', 'qty' => 'required|integer|min:1', 'amount' => 'nullable|integer|min:1', 'source' => $source, 'shop' => 'nullable|string|max:150'],
+            default => ['name' => 'required|max:150', 'amount' => 'required|integer|min:1'],
+        });
+
+        if ($section === 'toko') {
+            foreach (array_keys(self::SALES) as $column) {
+                $data[$column] = (int) ($data[$column] ?? 0);
+            }
+            if (! array_sum(array_intersect_key($data, self::SALES))) {
+                return back()->withErrors('Isi nominalnya dulu.')->withInput();
+            }
         }
-        if (! array_sum(array_intersect_key($data, array_flip(['jasa', 'part', 'oli', 'ban', 'aki', 'bank', 'amount'])))) {
-            return back()->withErrors('Isi nominalnya dulu.')->withInput();
+        if ($section === 'reseller') {
+            $product = Product::withTrashed()->findOrFail($data['product_id']);
+            $data['name'] = $product->name;
+            $data['shop'] = ($data['shop'] ?? null) ?: $product->supplier;
+            $data['amount'] = (int) ($data['amount'] ?? 0) ?: (int) $product->buy_price * $data['qty'];
+            if (! $data['amount']) {
+                return back()->withErrors('Harga beli barang ini kosong, isi biayanya.')->withInput();
+            }
         }
 
         DB::transaction(function () use ($data) {
@@ -77,12 +102,11 @@ class RekapController extends Controller
                     'amount' => $row->jasa + $row->part + $row->oli + $row->ban + $row->aki]);
             }
             if ($row->section === 'keluar') {
-                // Part = belanja stok, Bank = ambilan pribadi/tabungan: keduanya tidak mengurangi laba sebagai biaya.
-                foreach (['jasa' => 'operasional', 'part' => 'stok', 'bank' => 'lain'] as $column => $category) {
-                    if ($row->$column) {
-                        CashEntry::create($base + ['type' => 'keluar', 'category' => $category, 'description' => "{$row->name} ({$column})", 'amount' => $row->$column]);
-                    }
-                }
+                CashEntry::create($base + ['type' => 'keluar', 'category' => 'operasional', 'description' => $row->name, 'amount' => $row->amount]);
+            }
+            if ($row->section === 'reseller') {
+                // Kategori stok: modal barang sudah dihitung di nota, jadi tidak dobel di dashboard.
+                CashEntry::create($base + ['type' => 'keluar', 'category' => 'stok', 'description' => "Bayar reseller: {$row->name} x{$row->qty}", 'amount' => $row->amount]);
             }
         });
 
@@ -102,10 +126,10 @@ class RekapController extends Controller
     /** Nota yang tidak dibatalkan ikut tampil otomatis, jadi tidak perlu diketik ulang. */
     private function invoiceRows(Carbon $from, Carbon $to)
     {
-        $invoices = Invoice::with('items')->whereNull('cancelled_at')->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->get();
+        $invoices = Invoice::with('items')->whereNull('cancelled_at')->whereDate('paid_at', '>=', $from)->whereDate('paid_at', '<=', $to)->get();
         $categories = Product::pluck('category', 'id');
         $row = fn ($invoice, $name, $qty, $column, $value) => (object) (array_merge(array_fill_keys(array_keys(self::SALES), 0),
-            [$column => (int) $value, 'name' => $name, 'qty' => $qty, 'date' => $invoice->date, 'section' => 'toko', 'id' => null, 'number' => $invoice->number]));
+            [$column => (int) $value, 'name' => $name, 'qty' => $qty, 'date' => $invoice->paid_at, 'section' => 'toko', 'id' => null, 'number' => $invoice->number]));
         $rows = collect();
         foreach ($invoices as $invoice) {
             foreach ($invoice->items as $item) {
@@ -134,17 +158,45 @@ class RekapController extends Controller
         foreach (self::SALES as $column => $label) {
             $in[$column] = (int) $sales->sum($column);
         }
-        $out = [];
-        foreach (self::SPEND as $column => $label) {
-            $out[$column] = (int) $rows->where('section', 'keluar')->sum($column);
-        }
         $share = [];
-        foreach (self::RATES as $column => $rate) {
-            $share[$column] = (int) round($in[$column] * $rate / 100);
+        foreach (self::SALES as $column => $label) {
+            $share[$column] = (int) round($in[$column] * (self::RATES[$column] ?? 0) / 100);
+        }
+        $out = array_fill_keys(array_keys(self::SOURCES), 0);
+        foreach ($this->spending($rows->whereIn('section', ['keluar', 'potong', 'reseller'])) as $row) {
+            $out[$row->source] += $row->amount;
         }
 
-        return ['sales' => $in, 'spend' => $out, 'share' => $share,
-            'cut' => (int) $rows->where('section', 'potong')->sum('jasa'), 'bank' => array_sum($share) - $out['bank']];
+        return ['sales' => $in, 'share' => $share, 'spend' => $out,
+            'net' => array_sum($in) - array_sum($share) - array_sum($out)];
+    }
+
+    /** Baris lama (kolom jasa/part/bank dan potongan jasa) diubah ke bentuk sumber + biaya. */
+    private function spending($rows)
+    {
+        return $rows->flatMap(function ($row) {
+            if ($row->source) {
+                return [$row];
+            }
+
+            return collect(['jasa' => 'jasa', 'part' => 'part', 'bank' => 'laba'])->filter(fn ($source, $column) => $row->$column > 0)
+                ->map(fn ($source, $column) => (object) ['id' => $row->id, 'date' => $row->date, 'name' => $row->name,
+                    'qty' => $row->qty, 'shop' => $row->shop, 'source' => $source, 'amount' => (int) $row->$column])->values();
+        })->values();
+    }
+
+    /** Jumlah bulanan = jumlah semua baris harian, supaya tidak beda Rp 1 karena pembulatan. */
+    private function totalOf(array $days): array
+    {
+        $days = collect($days);
+        $total = ['net' => $days->sum('net')];
+        foreach (['sales' => self::SALES, 'share' => self::SALES, 'spend' => self::SOURCES] as $group => $columns) {
+            foreach ($columns as $column => $label) {
+                $total[$group][$column] = $days->sum(fn ($day) => $day[$group][$column]);
+            }
+        }
+
+        return $total;
     }
 
     private function month(Request $request): array
@@ -162,10 +214,11 @@ class RekapController extends Controller
         $names = Employee::pluck('name', 'id');
 
         return [
-            'month' => $month, 'days' => $days, 'total' => $this->summary($sales, $rows),
+            'month' => $month, 'days' => $days,
+            'resellers' => $this->spending($rows->where('section', 'reseller')), 'total' => $this->totalOf($days),
             'notes' => $rows->whereIn('section', array_keys(self::NOTES))->groupBy('section'),
             'salaries' => Payroll::with('cashEntry')->where('month', $month)->get()
-                ->map(fn ($p) => ['name' => $names[$p->employee_id] ?? '-', 'amount' => (int) ($p->cashEntry->amount ?? 0)]),
+                ->map(fn ($p) => ['name' => $names[$p->employee_id] ?? '-', 'amount' => (int) ($p->cashEntry->amount ?? 0), 'source' => $p->source]),
         ];
     }
 }

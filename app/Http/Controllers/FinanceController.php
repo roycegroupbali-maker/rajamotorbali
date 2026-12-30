@@ -67,10 +67,12 @@ class FinanceController extends Controller
         $cash = CashEntry::get()->sum($signed);
         $stock = Product::get()->sum(fn ($x) => $x->stock * $x->buy_price);
 
+        $owed = (int) Invoice::whereNull('paid_at')->whereNull('cancelled_at')->sum('total');
+
         return [
             'period' => $period, 'income' => $income,
             'flow' => ['Saldo awal kas' => $opening, 'Kas masuk' => $in, 'Kas keluar' => -$out, 'Saldo akhir kas' => $opening + $in - $out],
-            'assets' => ['Kas' => $cash, 'Persediaan barang (harga beli)' => $stock, 'Total aset tercatat' => $cash + $stock],
+            'assets' => ['Kas' => $cash, 'Persediaan barang (harga beli)' => $stock, 'Piutang (nota belum lunas)' => $owed, 'Total aset tercatat' => $cash + $stock + $owed],
             'margin' => $p['sales'] ? round($p['net'] / $p['sales'] * 100, 1) : 0,
         ];
     }
@@ -100,7 +102,7 @@ class FinanceController extends Controller
         $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->query('bulan')) ? $request->query('bulan') : now()->format('Y-m');
 
         return view('admin.payroll', [
-            'month' => $month, 'employees' => Employee::orderByDesc('active')->orderBy('name')->get(),
+            'month' => $month, 'sources' => RekapController::SOURCES, 'employees' => Employee::orderByDesc('active')->orderBy('name')->get(),
             'paid' => Payroll::with('cashEntry')->where('month', $month)->get()->keyBy('employee_id'),
         ]);
     }
@@ -124,6 +126,7 @@ class FinanceController extends Controller
     {
         $data = $request->validate([
             'month' => 'required|date_format:Y-m', 'date' => 'required|date',
+            'source' => 'required|in:'.implode(',', array_keys(RekapController::SOURCES)),
             'bonus' => 'nullable|integer|min:0', 'deduction' => 'nullable|integer|min:0',
         ]);
         $bonus = (int) ($data['bonus'] ?? 0);
@@ -137,9 +140,9 @@ class FinanceController extends Controller
         }
         DB::transaction(function () use ($employee, $data, $bonus, $deduction, $total) {
             $entry = CashEntry::create(['date' => $data['date'], 'type' => 'keluar', 'category' => 'operasional', 'account' => 'Gaji karyawan',
-                'description' => "Gaji {$employee->name} {$data['month']}", 'amount' => $total]);
+                'description' => "Gaji {$employee->name} {$data['month']} (dari ".RekapController::SOURCES[$data['source']].')', 'amount' => $total]);
             Payroll::create(['employee_id' => $employee->id, 'month' => $data['month'], 'base' => $employee->salary,
-                'bonus' => $bonus, 'deduction' => $deduction, 'cash_entry_id' => $entry->id]);
+                'bonus' => $bonus, 'deduction' => $deduction, 'cash_entry_id' => $entry->id, 'source' => $data['source']]);
         });
 
         return back()->with('ok', "Gaji {$employee->name} masuk pembukuan.");

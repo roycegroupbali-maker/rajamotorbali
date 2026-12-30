@@ -14,7 +14,7 @@ class ProductController extends Controller
     {
         $search = $request->query('q');
         $products = Product::when($search, fn ($query) => $query->where(
-            fn ($query) => $query->where('name', 'like', "%$search%")->orWhere('code', 'like', "%$search%")
+            fn ($query) => $query->where('name', 'like', "%$search%")->orWhere('code', 'like', "%$search%")->orWhere('supplier', 'like', "%$search%")->orWhere('supplier_origin', 'like', "%$search%")
         ))->orderBy('name')->get();
 
         return view('admin.products', ['products' => $products, 'editing' => null]);
@@ -32,10 +32,10 @@ class ProductController extends Controller
     {
         $rows = Product::orderBy('name')->get()->map(fn ($p) => [
             $p->code, $p->name, (int) $p->buy_price, (int) $p->sell_price, (int) $p->stock, (int) $p->min_stock,
-            (int) ($p->stock * $p->buy_price), $p->stock <= $p->min_stock ? 'Perlu restock' : 'Aman',
+            (int) ($p->stock * $p->buy_price), $p->stock <= $p->min_stock ? 'Perlu restock' : 'Aman', (string) $p->supplier, (string) $p->supplier_phone, (string) $p->supplier_origin,
         ])->all();
 
-        return \App\Support\Export::send('Stok barang '.now()->format('d-m-Y'), ['Kode', 'Nama', 'Harga beli', 'Harga jual', 'Stok', 'Minimum', 'Nilai stok', 'Status'], $rows);
+        return \App\Support\Export::send('Stok barang '.now()->format('d-m-Y'), ['Kode', 'Nama', 'Harga beli', 'Harga jual', 'Stok', 'Minimum', 'Nilai stok', 'Status', 'Reseller/Supplier', 'Telepon supplier', 'Asal barang'], $rows);
     }
 
     public function edit(Product $product)
@@ -100,6 +100,9 @@ class ProductController extends Controller
             'sell_price' => 'required|integer|min:0',
             'stock' => 'required|integer|min:0',
             'min_stock' => 'required|integer|min:0',
+            'supplier' => 'nullable|max:100',
+            'supplier_phone' => 'nullable|max:30',
+            'supplier_origin' => 'nullable|max:150',
         ]);
     }
 }

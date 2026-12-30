@@ -11,5 +11,5 @@
     @endforeach
 </table></div>
 @endforeach
-<p class="mute">Ringkasan internal. Utang, piutang, modal, dan penyusutan belum dicatat, jadi ini bukan neraca lengkap.</p>
+<p class="mute">Ringkasan internal. Utang, modal, dan penyusutan belum dicatat, jadi ini bukan neraca lengkap.</p>
 @endsection
